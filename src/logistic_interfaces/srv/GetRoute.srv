@@ -1,0 +1,8 @@
+# REQUEST — hitung rute terpendek antar dua node di graf gudang
+string start_node       # contoh: "HOME"
+string target_node      # contoh: "R1_C2"
+---
+# RESPONSE
+bool found
+string[] path_nodes     # urutan node: ["HOME", "J1", "J2", "R1_C2"]
+string[] turn_actions   # perintah belok tiap persimpangan: ["FOLLOW", "LEFT", "FOLLOW"]

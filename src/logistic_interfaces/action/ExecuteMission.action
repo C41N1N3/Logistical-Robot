@@ -1,0 +1,13 @@
+# GOAL — dikirim client untuk memulai misi ambil & antar barang
+string pickup_node      # ID slot rak/kolom asal, contoh: "R1_C2"
+string dropoff_node     # ID tujuan, contoh: "DROP_A"
+---
+# RESULT — dikirim server saat misi selesai / dibatalkan / gagal
+bool success
+string message
+float32 elapsed_sec
+---
+# FEEDBACK — dikirim periodik selama robot menjalankan misi
+string current_node     # Node terakhir yang dilewati, contoh: "J2"
+string current_state    # NAVIGATING_PICKUP, LIFTING, NAVIGATING_DROPOFF, LOWERING, WAITING_SAFETY
+float32 progress_pct    # 0.0 s.d. 100.0
