@@ -4,19 +4,20 @@ from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from rcl_interfaces.msg import SetParametersResult
 
-from geometry_msgs.msg import Twist
+from geometry_msgs.msg import Point, Twist
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
+from visualization_msgs.msg import Marker, MarkerArray
 
 
 class SafetyMonitorNode(Node):
-    """Filter kecepatan /cmd_vel_nav -> /cmd_vel dengan zona safety dinamis berbasis kecepatan."""
+    """Filter /cmd_vel_nav -> /cmd_vel dengan zona safety dinamis & visualisasi RViz2."""
 
     def __init__(self):
         super().__init__('safety_monitor')
 
-        # 1. Deklarasi parameter (bisa di-override lewat YAML atau ros2 param set)
+        # 1. Parameter runtime
         self.declare_parameter('d_stop_min', 0.40)
         self.declare_parameter('k_stop', 0.80)
         self.declare_parameter('d_slow_min', 1.00)
@@ -50,6 +51,7 @@ class SafetyMonitorNode(Node):
         # 4. Publishers
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
         self.state_pub = self.create_publisher(String, '/safety/state', 10)
+        self.marker_pub = self.create_publisher(MarkerArray, '/safety/zones', 10)
 
         # 5. Control loop timer
         period = 1.0 / max(self.control_rate_hz, 1.0)
@@ -86,7 +88,6 @@ class SafetyMonitorNode(Node):
                 if not (5.0 <= float(p.value) <= 180.0):
                     return SetParametersResult(successful=False, reason='fov_deg harus 5..180')
 
-        # Terapkan nilai baru secara live
         for p in params:
             setattr(self, p.name, p.value)
         self.get_logger().info('Parameter safety diperbarui saat runtime.')
@@ -99,14 +100,10 @@ class SafetyMonitorNode(Node):
         for i, r in enumerate(msg.ranges):
             if not math.isfinite(r) or r < msg.range_min or r > msg.range_max or r <= 0.0:
                 continue
-
-            # Normalisasi sudut ke [-pi, pi] agar kompatibel dengan LiDAR 0..2pi maupun -pi..pi
             raw_angle = msg.angle_min + i * msg.angle_increment
             norm_angle = math.atan2(math.sin(raw_angle), math.cos(raw_angle))
-
-            if abs(norm_angle) <= half_fov_rad:
-                if r < min_dist:
-                    min_dist = r
+            if abs(norm_angle) <= half_fov_rad and r < min_dist:
+                min_dist = r
 
         self.min_front_dist = min_dist
         self.last_scan_time = self.get_clock().now()
@@ -120,26 +117,97 @@ class SafetyMonitorNode(Node):
         self.last_nav_time = self.get_clock().now()
 
     def compute_dynamic_zones(self, speed_mps: float):
-        """Hitung radius dinamis Protection Field (stop) & Warning Field (slow)."""
         v = max(0.0, speed_mps)
         d_stop = self.d_stop_min + self.k_stop * v
         d_slow = max(d_stop + 0.15, self.d_slow_min + self.k_slow * v)
         return d_stop, d_slow
 
+    def _make_sector_marker(self, marker_id: int, ns: str, r_inner: float, r_outer: float,
+                            rgba: tuple, stamp, steps: int = 24) -> Marker:
+        """Bangun poligon kipas (TRIANGLE_LIST) dari r_inner ke r_outer tanpa tumpang tindih."""
+        m = Marker()
+        m.header.frame_id = self.base_frame
+        m.header.stamp = stamp
+        m.ns = ns
+        m.id = marker_id
+        m.type = Marker.TRIANGLE_LIST
+        m.action = Marker.ADD
+        m.pose.orientation.w = 1.0
+        m.scale.x = 1.0
+        m.scale.y = 1.0
+        m.scale.z = 1.0
+        m.color.r, m.color.g, m.color.b, m.color.a = rgba
+
+        half_fov = math.radians(self.fov_deg / 2.0)
+        z = 0.02
+        for i in range(steps):
+            a1 = -half_fov + (2.0 * half_fov) * (i / steps)
+            a2 = -half_fov + (2.0 * half_fov) * ((i + 1) / steps)
+
+            p_out1 = Point(x=r_outer * math.cos(a1), y=r_outer * math.sin(a1), z=z)
+            p_out2 = Point(x=r_outer * math.cos(a2), y=r_outer * math.sin(a2), z=z)
+
+            if r_inner <= 1e-4:
+                p_center = Point(x=0.0, y=0.0, z=z)
+                m.points.extend([p_center, p_out1, p_out2])
+            else:
+                p_in1 = Point(x=r_inner * math.cos(a1), y=r_inner * math.sin(a1), z=z)
+                p_in2 = Point(x=r_inner * math.cos(a2), y=r_inner * math.sin(a2), z=z)
+                m.points.extend([p_in1, p_out1, p_out2, p_in1, p_out2, p_in2])
+
+        return m
+
+    def _publish_zone_markers(self, d_stop: float, d_slow: float, state: str, v_eff: float):
+        stamp = self.get_clock().now().to_msg()
+        arr = MarkerArray()
+
+        # 1. Protection Field (Merah — berhenti total)
+        red_alpha = 0.65 if state == 'STOP' else 0.25
+        arr.markers.append(
+            self._make_sector_marker(0, 'protection_zone', 0.0, d_stop, (0.95, 0.15, 0.15, red_alpha), stamp)
+        )
+
+        # 2. Warning Field (Kuning — melambat)
+        yellow_alpha = 0.55 if state == 'WARNING' else 0.20
+        arr.markers.append(
+            self._make_sector_marker(1, 'warning_zone', d_stop, d_slow, (0.98, 0.78, 0.10, yellow_alpha), stamp)
+        )
+
+        # 3. Teks status mengambang di atas robot
+        txt = Marker()
+        txt.header.frame_id = self.base_frame
+        txt.header.stamp = stamp
+        txt.ns = 'safety_status'
+        txt.id = 2
+        txt.type = Marker.TEXT_VIEW_FACING
+        txt.action = Marker.ADD
+        txt.pose.position.z = 0.65
+        txt.pose.orientation.w = 1.0
+        txt.scale.z = 0.14
+        dist_str = f'{self.min_front_dist:.2f}m' if math.isfinite(self.min_front_dist) else 'inf'
+        txt.text = f'{state} | v={v_eff:.2f} m/s | d={dist_str}'
+
+        if state == 'STOP':
+            txt.color.r, txt.color.g, txt.color.b, txt.color.a = (1.0, 0.2, 0.2, 1.0)
+        elif state == 'WARNING':
+            txt.color.r, txt.color.g, txt.color.b, txt.color.a = (1.0, 0.85, 0.1, 1.0)
+        else:
+            txt.color.r, txt.color.g, txt.color.b, txt.color.a = (0.2, 0.9, 0.35, 1.0)
+
+        arr.markers.append(txt)
+        self.marker_pub.publish(arr)
+
     def _control_loop(self):
         now = self.get_clock().now()
 
-        # 1. Watchdog: jika belum ada /cmd_vel_nav atau sudah kedaluwarsa -> berhenti
         if self.last_nav_time is None or (now - self.last_nav_time).nanoseconds * 1e-9 > self.cmd_timeout_sec:
             nav_cmd = Twist()
         else:
             nav_cmd = self.last_nav_cmd
 
-        # 2. Hitung kecepatan efektif untuk ukuran zona dinamis
         v_eff = self.current_speed if self.has_odom else abs(nav_cmd.linear.x)
         d_stop, d_slow = self.compute_dynamic_zones(v_eff)
 
-        # 3. Fail-safe: jika data LiDAR belum masuk / terputus -> STOP demi keamanan
         scan_stale = (
             self.last_scan_time is None
             or (now - self.last_scan_time).nanoseconds * 1e-9 > self.scan_timeout_sec
@@ -150,27 +218,21 @@ class SafetyMonitorNode(Node):
 
         if scan_stale:
             state = 'STOP'
-            out_cmd = Twist()
             self.get_logger().warn('Data /scan tidak tersedia — fail-safe STOP aktif.', throttle_duration_sec=2.0)
         elif nav_cmd.linear.x < 0.0:
-            # Izinkan mundur pelan agar robot bisa keluar bila terjebak di depan rintangan
             state = 'CLEAR'
             out_cmd.linear.x = nav_cmd.linear.x * self.slow_scale
             out_cmd.angular.z = nav_cmd.angular.z * self.slow_scale
         elif self.min_front_dist <= d_stop:
-            # PROTECTION FIELD -> Berhenti total seketika
             state = 'STOP'
-            out_cmd = Twist()
             self.last_stop_time = now
         elif self.min_front_dist <= d_slow:
-            # WARNING FIELD -> Melambat proporsional sesuai jarak ke objek
             state = 'WARNING'
             ratio = (self.min_front_dist - d_stop) / max(d_slow - d_stop, 1e-3)
             scale = self.slow_scale + (1.0 - self.slow_scale) * max(0.0, min(1.0, ratio))
             out_cmd.linear.x = nav_cmd.linear.x * scale
             out_cmd.angular.z = nav_cmd.angular.z * scale
         else:
-            # CLEAR -> Cek soft-resume setelah berhenti total
             in_soft_resume = (
                 self.last_stop_time is not None
                 and (now - self.last_stop_time).nanoseconds * 1e-9 < self.resume_duration_sec
@@ -180,12 +242,14 @@ class SafetyMonitorNode(Node):
             out_cmd.linear.x = nav_cmd.linear.x * scale
             out_cmd.angular.z = nav_cmd.angular.z * scale
 
-        # 4. Publish perintah aman & status safety
         self.cmd_pub.publish(out_cmd)
 
         state_msg = String()
         state_msg.data = state
         self.state_pub.publish(state_msg)
+
+        # Publish visualisasi zona dinamis ke RViz2
+        self._publish_zone_markers(d_stop, d_slow, state, v_eff)
 
         if state != self.last_state:
             self.get_logger().info(
@@ -203,7 +267,6 @@ def main(args=None):
     except KeyboardInterrupt:
         pass
     finally:
-        # Pastikan robot berhenti saat node dimatikan
         node.cmd_pub.publish(Twist())
         node.destroy_node()
         rclpy.shutdown()

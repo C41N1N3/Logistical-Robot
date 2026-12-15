@@ -23,6 +23,7 @@ setup(
     entry_points={
         'console_scripts': [
             'safety_monitor = logistic_safety.safety_monitor_node:main',
+            'mock_sensor = logistic_safety.mock_sensor_node:main',
         ],
     },
 )
