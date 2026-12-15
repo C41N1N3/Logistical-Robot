@@ -1,0 +1,21 @@
+route_planner:
+  ros__parameters:
+    service_name: '/get_route'
+    use_initial_heading: false
+    initial_heading_deg: 0.0
+
+mission_manager:
+  ros__parameters:
+    action_name: '/execute_mission'
+    route_service_name: '/get_route'
+    lift_service_name: '/set_lift'
+    turn_cmd_topic: '/nav/turn_command'
+    line_event_topic: '/line_follower/event'
+    safety_state_topic: '/safety/state'
+    home_node: 'HOME'
+    return_home: false
+    arrival_debounce_sec: 0.8
+    service_timeout_sec: 5.0
+    lift_timeout_sec: 10.0
+    segment_timeout_sec: 45.0
+    feedback_rate_hz: 5.0
