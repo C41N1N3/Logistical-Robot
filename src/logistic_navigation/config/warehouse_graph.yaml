@@ -1,0 +1,54 @@
+# TEMPLATE WAREHOUSE GRAPH (Placeholder)
+# Update node coordinates and neighbors to match the finalized Gazebo world
+# in src/logistic_description/worlds/ once Orang 1 completes it.
+
+directed: false
+
+nodes:
+  HOME:
+    x: 0.0
+    y: 0.0
+    type: station
+    neighbors: [J1]
+
+  J1:
+    x: 2.0
+    y: 0.0
+    type: junction
+    neighbors: [HOME, J2, J3]
+
+  J2:
+    x: 2.0
+    y: 2.0
+    type: junction
+    neighbors: [J1, R1_C1, R1_C2]
+
+  J3:
+    x: 4.0
+    y: 0.0
+    type: junction
+    neighbors: [J1, DROP_A, DROP_B]
+
+  R1_C1:
+    x: 0.5
+    y: 2.0
+    type: rack
+    neighbors: [J2]
+
+  R1_C2:
+    x: 2.0
+    y: 4.0
+    type: rack
+    neighbors: [J2]
+
+  DROP_A:
+    x: 6.0
+    y: 0.0
+    type: dropoff
+    neighbors: [J3]
+
+  DROP_B:
+    x: 4.0
+    y: -2.0
+    type: dropoff
+    neighbors: [J3]
