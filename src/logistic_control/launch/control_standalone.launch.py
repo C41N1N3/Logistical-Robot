@@ -18,12 +18,18 @@ def generate_launch_description():
         description='Set true untuk tes standalone tanpa Gazebo, false saat memakai Gazebo',
     )
 
+    initial_mode_arg = DeclareLaunchArgument(
+        'initial_mode',
+        default_value='FOLLOW',
+        description='Mode awal line_follower: FOLLOW (langsung jalan) atau STOP (tunggu misi)',
+    )
+
     line_follower_node = Node(
         package='logistic_control',
         executable='line_follower',
         name='line_follower',
         output='screen',
-        parameters=[params_file],
+        parameters=[params_file, {'initial_mode': LaunchConfiguration('initial_mode')}],
     )
 
     lift_controller_node = Node(
@@ -44,6 +50,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         use_mock_arg,
+        initial_mode_arg,
         line_follower_node,
         lift_controller_node,
         mock_camera_node,

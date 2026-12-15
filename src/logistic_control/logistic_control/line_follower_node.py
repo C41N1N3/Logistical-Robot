@@ -64,6 +64,7 @@ class LineFollowerNode(Node):
         self.declare_parameter('line_lost_timeout_sec', 0.6)
         self.declare_parameter('event_cooldown_sec', 1.5)
         self.declare_parameter('publish_debug_image', True)
+        self.declare_parameter('initial_mode', 'FOLLOW')
 
         # OpenCV perception parameters
         self.declare_parameter('line_mode', 'dark')
@@ -86,7 +87,8 @@ class LineFollowerNode(Node):
 
         # 2. Internal state
         self._bridge = CvBridge()
-        self._mode = 'FOLLOW'  # FOLLOW, LEFT, RIGHT, UTURN, STOP
+        init_mode = str(self.get_parameter('initial_mode').value).strip().upper()
+        self._mode = init_mode if init_mode in ('FOLLOW', 'STOP') else 'FOLLOW'
         self._last_perception = PerceptionResult()
         self._last_image_time: Optional[float] = None
         self._last_line_seen_time: Optional[float] = None
