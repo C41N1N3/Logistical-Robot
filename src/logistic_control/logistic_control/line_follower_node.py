@@ -57,6 +57,8 @@ class LineFollowerNode(Node):
         self.declare_parameter('min_linear_speed', 0.10)
         self.declare_parameter('max_angular_speed', 1.50)
         self.declare_parameter('turn_angular_speed', 0.65)
+        self.declare_parameter('turn_pre_forward_dist', 0.27)
+        self.declare_parameter('turn_pre_forward_speed', 0.22)
         self.declare_parameter('turn_90_duration_sec', 2.4)
         self.declare_parameter('turn_180_duration_sec', 4.8)
         self.declare_parameter('control_rate_hz', 20.0)
@@ -64,6 +66,7 @@ class LineFollowerNode(Node):
         self.declare_parameter('line_lost_timeout_sec', 0.6)
         self.declare_parameter('event_cooldown_sec', 1.5)
         self.declare_parameter('publish_debug_image', True)
+        self.declare_parameter('initial_mode', 'FOLLOW')
 
         # OpenCV perception parameters
         self.declare_parameter('line_mode', 'dark')
@@ -86,7 +89,8 @@ class LineFollowerNode(Node):
 
         # 2. Internal state
         self._bridge = CvBridge()
-        self._mode = 'FOLLOW'  # FOLLOW, LEFT, RIGHT, UTURN, STOP
+        init_mode = str(self.get_parameter('initial_mode').value).strip().upper()
+        self._mode = init_mode if init_mode in ('FOLLOW', 'STOP') else 'FOLLOW'
         self._last_perception = PerceptionResult()
         self._last_image_time: Optional[float] = None
         self._last_line_seen_time: Optional[float] = None
@@ -98,8 +102,14 @@ class LineFollowerNode(Node):
 
         # Odom & turn state
         self._current_yaw: Optional[float] = None
-        self._turn_start_yaw: Optional[float] = None
-        self._turn_start_time: Optional[float] = None
+        self._current_x: Optional[float] = None
+        self._current_y: Optional[float] = None
+        self._turn_phase: str = 'ROTATE'  # PRE_FORWARD -> ROTATE
+        self._turn_start_x: Optional[float] = None
+        self._turn_start_y: Optional[float] = None
+        self._turn_phase_start_time: Optional[float] = None
+        self._turn_prev_yaw: Optional[float] = None
+        self._turn_accum_yaw: float = 0.0
         self._turn_target_rad: float = 0.0
         self._turn_duration_sec: float = 0.0
 
@@ -148,6 +158,12 @@ class LineFollowerNode(Node):
         self._min_linear_speed = float(self.get_parameter('min_linear_speed').value)
         self._max_angular_speed = float(self.get_parameter('max_angular_speed').value)
         self._turn_angular_speed = float(self.get_parameter('turn_angular_speed').value)
+        self._turn_pre_forward_dist = max(
+            0.0, float(self.get_parameter('turn_pre_forward_dist').value)
+        )
+        self._turn_pre_forward_speed = max(
+            0.05, float(self.get_parameter('turn_pre_forward_speed').value)
+        )
         self._turn_90_duration_sec = float(self.get_parameter('turn_90_duration_sec').value)
         self._turn_180_duration_sec = float(self.get_parameter('turn_180_duration_sec').value)
         self._control_rate_hz = float(self.get_parameter('control_rate_hz').value)
@@ -206,6 +222,9 @@ class LineFollowerNode(Node):
         return SetParametersResult(successful=True)
 
     def _odom_cb(self, msg: Odometry) -> None:
+        pos = msg.pose.pose.position
+        self._current_x = float(pos.x)
+        self._current_y = float(pos.y)
         q = msg.pose.pose.orientation
         self._current_yaw = _quat_to_yaw(q.x, q.y, q.z, q.w)
 
@@ -227,20 +246,34 @@ class LineFollowerNode(Node):
     def _start_turn(self, direction: str) -> None:
         self._mode = direction
         self._pid.reset()
-        self._turn_start_time = self._now_sec()
-        self._turn_start_yaw = self._current_yaw
+        now = self._now_sec()
+        self._turn_phase_start_time = now
+        self._turn_start_x = self._current_x
+        self._turn_start_y = self._current_y
+        self._turn_prev_yaw = self._current_yaw
+        self._turn_accum_yaw = 0.0
 
         if direction == 'LEFT':
             self._turn_target_rad = math.pi / 2.0
             self._turn_duration_sec = self._turn_90_duration_sec
+            self._turn_phase = (
+                'PRE_FORWARD' if self._turn_pre_forward_dist > 1e-3 else 'ROTATE'
+            )
         elif direction == 'RIGHT':
             self._turn_target_rad = -math.pi / 2.0
             self._turn_duration_sec = self._turn_90_duration_sec
+            self._turn_phase = (
+                'PRE_FORWARD' if self._turn_pre_forward_dist > 1e-3 else 'ROTATE'
+            )
         else:
+            # Pivot in place on UTURN (e.g. leaving a dead-end rack)
             self._turn_target_rad = math.pi
             self._turn_duration_sec = self._turn_180_duration_sec
+            self._turn_phase = 'ROTATE'
 
-        self.get_logger().info(f'Starting turn maneuver: {direction}')
+        self.get_logger().info(
+            f'Starting turn maneuver: {direction} (phase={self._turn_phase})'
+        )
 
     def _image_cb(self, msg: Image) -> None:
         try:
@@ -261,17 +294,19 @@ class LineFollowerNode(Node):
             self._last_line_seen_time = now
             self._line_lost_reported = False
 
-        if result.intersection_detected and (
-            now - self._last_intersection_event_time >= self._event_cooldown_sec
-        ):
-            self._last_intersection_event_time = now
-            self._publish_event('INTERSECTION')
+        # Suppress intersection/marker events while actively executing a turn
+        if self._mode not in ('LEFT', 'RIGHT', 'UTURN'):
+            if result.intersection_detected and (
+                now - self._last_intersection_event_time >= self._event_cooldown_sec
+            ):
+                self._last_intersection_event_time = now
+                self._publish_event('INTERSECTION')
 
-        if result.column_marker_detected and (
-            now - self._last_marker_event_time >= self._event_cooldown_sec
-        ):
-            self._last_marker_event_time = now
-            self._publish_event('COLUMN_MARKER')
+            if result.column_marker_detected and (
+                now - self._last_marker_event_time >= self._event_cooldown_sec
+            ):
+                self._last_marker_event_time = now
+                self._publish_event('COLUMN_MARKER')
 
         if debug_img is not None:
             debug_msg = self._bridge.cv2_to_imgmsg(debug_img, encoding='bgr8')
@@ -308,9 +343,27 @@ class LineFollowerNode(Node):
 
         # 2. Active turn maneuver (LEFT / RIGHT / UTURN)
         if self._mode in ('LEFT', 'RIGHT', 'UTURN'):
+            if self._turn_phase == 'PRE_FORWARD':
+                if self._is_pre_forward_complete(now):
+                    self._turn_phase = 'ROTATE'
+                    self._turn_phase_start_time = now
+                    self._turn_prev_yaw = self._current_yaw
+                    self._turn_accum_yaw = 0.0
+                else:
+                    cmd.linear.x = float(self._turn_pre_forward_speed)
+                    cmd.angular.z = 0.0
+                    self._cmd_pub.publish(cmd)
+                    self._publish_state(f'TURNING_{self._mode}')
+                    return
+
             if self._is_turn_complete(now):
                 self._mode = 'FOLLOW'
                 self._pid.reset()
+                # Reset cooldowns & line-lost grace window after finishing a turn
+                self._last_intersection_event_time = now
+                self._last_marker_event_time = now
+                self._last_line_seen_time = now
+                self._line_lost_reported = False
                 self._publish_event('TURN_DONE')
                 self._cmd_pub.publish(cmd)
                 self._publish_state('FOLLOWING')
@@ -360,17 +413,50 @@ class LineFollowerNode(Node):
         self._cmd_pub.publish(cmd)
         self._publish_state('FOLLOWING')
 
-    def _is_turn_complete(self, now: float) -> bool:
-        """Check turn completion via odometry yaw (preferred) or elapsed time fallback."""
-        if self._turn_start_yaw is not None and self._current_yaw is not None:
-            delta = abs(_normalize_angle(self._current_yaw - self._turn_start_yaw))
-            target = abs(self._turn_target_rad) - 0.08
-            if delta >= target:
-                return True
+    def _is_pre_forward_complete(self, now: float) -> bool:
+        """Advance wheel axle onto intersection center before pivoting 90 deg."""
+        if (
+            self._turn_start_x is not None
+            and self._turn_start_y is not None
+            and self._current_x is not None
+            and self._current_y is not None
+        ):
+            dist = math.hypot(
+                self._current_x - self._turn_start_x,
+                self._current_y - self._turn_start_y,
+            )
+            return dist >= self._turn_pre_forward_dist
 
-        if self._turn_start_time is not None:
-            if (now - self._turn_start_time) >= self._turn_duration_sec:
+        # Open-loop timed fallback ONLY when /odom is unavailable
+        if self._turn_phase_start_time is not None:
+            fallback_sec = self._turn_pre_forward_dist / max(
+                self._turn_pre_forward_speed, 0.05
+            )
+            return (now - self._turn_phase_start_time) >= fallback_sec
+
+        return False
+
+    def _is_turn_complete(self, now: float) -> bool:
+        """Check turn completion via accumulated odom yaw, or timer ONLY if no odom."""
+        if self._current_yaw is not None:
+            if self._turn_prev_yaw is not None:
+                step = _normalize_angle(self._current_yaw - self._turn_prev_yaw)
+                self._turn_accum_yaw += abs(step)
+            self._turn_prev_yaw = self._current_yaw
+
+            target = abs(self._turn_target_rad)
+            # Snap early onto the new line once within 18 deg of target angle
+            if (
+                self._turn_accum_yaw >= (target - 0.32)
+                and self._last_perception.line_found
+                and abs(self._last_perception.normalized_error) < 0.25
+            ):
                 return True
+            return self._turn_accum_yaw >= (target - 0.05)
+
+        # Open-loop timed fallback ONLY when /odom is unavailable
+        if self._turn_phase_start_time is not None:
+            return (now - self._turn_phase_start_time) >= self._turn_duration_sec
 
         return False
 
