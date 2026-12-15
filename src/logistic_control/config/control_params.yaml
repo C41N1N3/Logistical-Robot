@@ -18,8 +18,10 @@ line_follower:
     min_linear_speed: 0.10
     max_angular_speed: 1.50
     turn_angular_speed: 0.65
-    turn_90_duration_sec: 2.4
-    turn_180_duration_sec: 4.8
+    turn_pre_forward_dist: 0.29
+    turn_pre_forward_speed: 0.22
+    turn_90_duration_sec: 3.0
+    turn_180_duration_sec: 5.5
     control_rate_hz: 20.0
     camera_timeout_sec: 1.0
     line_lost_timeout_sec: 0.6

@@ -358,6 +358,15 @@ class MissionManagerNode(Node):
             self._publish_feedback(goal_handle, tracker)
 
             # 4. Navigate to dropoff node
+            # If leaving pickup along the same edge we arrived on (dead-end rack), U-turn first
+            if (
+                len(pickup_route.path_nodes) >= 2
+                and len(dropoff_route.path_nodes) >= 2
+                and len(dropoff_route.turn_actions) >= 1
+                and pickup_route.path_nodes[-2] == dropoff_route.path_nodes[1]
+            ):
+                dropoff_route.turn_actions[0] = 'UTURN'
+
             ok, canceled, err = self._execute_leg(
                 goal_handle, tracker, 'NAVIGATING_DROPOFF', dropoff_route
             )

@@ -207,10 +207,10 @@
       </link>
     </model>
 
-    <!-- 1-Tier Warehouse Rack at R1_C1 (behind x=0.5, y=2.0) -->
+    <!-- 1-Tier Warehouse Rack at R1_C1 (behind x=0.5, y=2.0 with safe LiDAR clearance) -->
     <model name="rack_r1_c1">
       <static>true</static>
-      <pose>-0.45 2.0 0 0 0 0</pose>
+      <pose>-0.75 2.0 0 0 0 0</pose>
       <link name="rack_link">
         <collision name="shelf_col">
           <pose>0 0 0.45 0 0 0</pose>
@@ -238,10 +238,10 @@
       </link>
     </model>
 
-    <!-- 1-Tier Warehouse Rack at R1_C2 (behind x=2.0, y=4.0) -->
+    <!-- 1-Tier Warehouse Rack at R1_C2 (behind x=2.0, y=4.0 with safe LiDAR clearance) -->
     <model name="rack_r1_c2">
       <static>true</static>
-      <pose>2.0 4.95 0 0 0 1.5708</pose>
+      <pose>2.0 5.25 0 0 0 1.5708</pose>
       <link name="rack_link">
         <collision name="shelf_col">
           <pose>0 0 0.45 0 0 0</pose>
