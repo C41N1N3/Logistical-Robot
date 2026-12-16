@@ -1,0 +1,22 @@
+safety_monitor:
+  ros__parameters:
+    # Zona berhenti total (Protection Field): d_stop = d_stop_min + k_stop * |v|
+    d_stop_min: 0.40        # meter (jarak berhenti minimum saat pelan)
+    k_stop: 0.80            # detik (ekspansi jarak berhenti per m/s)
+
+    # Zona melambat (Warning Field): d_slow = d_slow_min + k_slow * |v|
+    d_slow_min: 1.00        # meter (jarak mulai melambat minimum)
+    k_slow: 1.50            # detik (ekspansi jarak melambat per m/s)
+
+    # Skala kecepatan saat masuk zona Warning / Soft-Resume
+    slow_scale: 0.35        # 35% kecepatan normal di batas terdekat zona Warning
+    resume_duration_sec: 2.0  # jalan pelan sesaat setelah rintangan hilang (inspirasi Video 1)
+
+    # Sektor deteksi LiDAR depan (simetris kiri-kanan)
+    fov_deg: 60.0           # total sudut pantau depan (-30 deg s.d. +30 deg)
+
+    # Watchdog & Frame
+    cmd_timeout_sec: 0.5    # stop jika /cmd_vel_nav terputus > 0.5 detik
+    scan_timeout_sec: 1.0   # fail-safe stop jika data LiDAR terputus > 1.0 detik
+    base_frame: "base_link"
+    control_rate_hz: 20.0

@@ -1,0 +1,54 @@
+# Warehouse graph matching Orang 1's Blender layout (Columns A/B/C/D x 5 rows + UNLOAD_1..3)
+directed: false
+
+nodes:
+  HOME:     {x: 0.0,  y: 0.0,  type: station,  neighbors: [A1_J, J_UNLOAD, J_BC]}
+  J_UNLOAD: {x: -6.0, y: 0.0,  type: junction, neighbors: [HOME, U1_J]}
+  J_BC:     {x: 7.0,  y: 0.0,  type: junction, neighbors: [HOME, BC1_J, J_D]}
+  J_D:      {x: 14.0, y: 0.0,  type: junction, neighbors: [J_BC, D1_J]}
+  T_A:      {x: 0.0,  y: 18.0, type: junction, neighbors: [A5_J, T_BC]}
+  T_BC:     {x: 7.0,  y: 18.0, type: junction, neighbors: [T_A, BC5_J, T_D]}
+  T_D:      {x: 14.0, y: 18.0, type: junction, neighbors: [T_BC, D5_J]}
+
+  A1_J:     {x: 0.0,  y: 3.0, type: junction, neighbors: [HOME, A2_J, A1]}
+  A1:       {x: 2.0,  y: 3.0, type: rack,     neighbors: [A1_J]}
+  BC1_J:    {x: 7.0,  y: 3.0, type: junction, neighbors: [J_BC, BC2_J, B1, C1]}
+  B1:       {x: 5.0,  y: 3.0, type: rack,     neighbors: [BC1_J]}
+  C1:       {x: 9.0,  y: 3.0, type: rack,     neighbors: [BC1_J]}
+  D1_J:     {x: 14.0, y: 3.0, type: junction, neighbors: [J_D, D2_J, D1]}
+  D1:       {x: 12.0, y: 3.0, type: rack,     neighbors: [D1_J]}
+  A2_J:     {x: 0.0,  y: 6.0, type: junction, neighbors: [A1_J, A3_J, A2]}
+  A2:       {x: 2.0,  y: 6.0, type: rack,     neighbors: [A2_J]}
+  BC2_J:    {x: 7.0,  y: 6.0, type: junction, neighbors: [BC1_J, BC3_J, B2, C2]}
+  B2:       {x: 5.0,  y: 6.0, type: rack,     neighbors: [BC2_J]}
+  C2:       {x: 9.0,  y: 6.0, type: rack,     neighbors: [BC2_J]}
+  D2_J:     {x: 14.0, y: 6.0, type: junction, neighbors: [D1_J, D3_J, D2]}
+  D2:       {x: 12.0, y: 6.0, type: rack,     neighbors: [D2_J]}
+  A3_J:     {x: 0.0,  y: 9.0, type: junction, neighbors: [A2_J, A4_J, A3]}
+  A3:       {x: 2.0,  y: 9.0, type: rack,     neighbors: [A3_J]}
+  BC3_J:    {x: 7.0,  y: 9.0, type: junction, neighbors: [BC2_J, BC4_J, B3, C3]}
+  B3:       {x: 5.0,  y: 9.0, type: rack,     neighbors: [BC3_J]}
+  C3:       {x: 9.0,  y: 9.0, type: rack,     neighbors: [BC3_J]}
+  D3_J:     {x: 14.0, y: 9.0, type: junction, neighbors: [D2_J, D4_J, D3]}
+  D3:       {x: 12.0, y: 9.0, type: rack,     neighbors: [D3_J]}
+  A4_J:     {x: 0.0,  y: 12.0, type: junction, neighbors: [A3_J, A5_J, A4]}
+  A4:       {x: 2.0,  y: 12.0, type: rack,     neighbors: [A4_J]}
+  BC4_J:    {x: 7.0,  y: 12.0, type: junction, neighbors: [BC3_J, BC5_J, B4, C4]}
+  B4:       {x: 5.0,  y: 12.0, type: rack,     neighbors: [BC4_J]}
+  C4:       {x: 9.0,  y: 12.0, type: rack,     neighbors: [BC4_J]}
+  D4_J:     {x: 14.0, y: 12.0, type: junction, neighbors: [D3_J, D5_J, D4]}
+  D4:       {x: 12.0, y: 12.0, type: rack,     neighbors: [D4_J]}
+  A5_J:     {x: 0.0,  y: 15.0, type: junction, neighbors: [A4_J, T_A, A5]}
+  A5:       {x: 2.0,  y: 15.0, type: rack,     neighbors: [A5_J]}
+  BC5_J:    {x: 7.0,  y: 15.0, type: junction, neighbors: [BC4_J, T_BC, B5, C5]}
+  B5:       {x: 5.0,  y: 15.0, type: rack,     neighbors: [BC5_J]}
+  C5:       {x: 9.0,  y: 15.0, type: rack,     neighbors: [BC5_J]}
+  D5_J:     {x: 14.0, y: 15.0, type: junction, neighbors: [D4_J, T_D, D5]}
+  D5:       {x: 12.0, y: 15.0, type: rack,     neighbors: [D5_J]}
+
+  U1_J:     {x: -6.0, y: -3.0, type: junction, neighbors: [J_UNLOAD, UNLOAD_1, U2_J]}
+  UNLOAD_1: {x: -9.0, y: -3.0, type: dropoff,  neighbors: [U1_J]}
+  U2_J:     {x: -6.0, y: -6.0, type: junction, neighbors: [U1_J, UNLOAD_2, U3_J]}
+  UNLOAD_2: {x: -9.0, y: -6.0, type: dropoff,  neighbors: [U2_J]}
+  U3_J:     {x: -6.0, y: -9.0, type: junction, neighbors: [U2_J, UNLOAD_3]}
+  UNLOAD_3: {x: -9.0, y: -9.0, type: dropoff,  neighbors: [U3_J]}
