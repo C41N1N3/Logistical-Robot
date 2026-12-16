@@ -34,7 +34,8 @@ def generate_launch_description():
     )
     spawn_x_arg = DeclareLaunchArgument('spawn_x', default_value='0.0')
     spawn_y_arg = DeclareLaunchArgument('spawn_y', default_value='0.0')
-    spawn_yaw_arg = DeclareLaunchArgument('spawn_yaw', default_value='0.0')
+    # Spawn facing +Y along Aisle A from HOME(0,0)
+    spawn_yaw_arg = DeclareLaunchArgument('spawn_yaw', default_value='1.5707963')
 
     # Process xacro directly in Python so spaces in workspace paths never break parsing
     robot_description = xacro.process_file(xacro_file).toxml()
@@ -72,11 +73,11 @@ def generate_launch_description():
         executable='create',
         output='screen',
         arguments=[
-            '-name', 'logistic_robot',
+            '-name', 'logisticbot',
             '-topic', 'robot_description',
             '-x', LaunchConfiguration('spawn_x'),
             '-y', LaunchConfiguration('spawn_y'),
-            '-z', '0.03',
+            '-z', '0.21',
             '-Y', LaunchConfiguration('spawn_yaw'),
         ],
     )

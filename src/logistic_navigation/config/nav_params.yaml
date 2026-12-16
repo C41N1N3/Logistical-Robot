@@ -14,7 +14,7 @@ mission_manager:
     safety_state_topic: '/safety/state'
     home_node: 'HOME'
     return_home: false
-    arrival_debounce_sec: 0.8
+    arrival_debounce_sec: 0.3
     service_timeout_sec: 5.0
     lift_timeout_sec: 10.0
     segment_timeout_sec: 45.0

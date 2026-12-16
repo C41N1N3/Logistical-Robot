@@ -59,6 +59,8 @@ class LineFollowerNode(Node):
         self.declare_parameter('turn_angular_speed', 0.65)
         self.declare_parameter('turn_pre_forward_dist', 0.27)
         self.declare_parameter('turn_pre_forward_speed', 0.22)
+        self.declare_parameter('uturn_pre_reverse_dist', 0.0)
+        self.declare_parameter('uturn_pre_reverse_speed', 0.25)
         self.declare_parameter('turn_90_duration_sec', 2.4)
         self.declare_parameter('turn_180_duration_sec', 4.8)
         self.declare_parameter('control_rate_hz', 20.0)
@@ -164,6 +166,12 @@ class LineFollowerNode(Node):
         self._turn_pre_forward_speed = max(
             0.05, float(self.get_parameter('turn_pre_forward_speed').value)
         )
+        self._uturn_pre_reverse_dist = max(
+            0.0, float(self.get_parameter('uturn_pre_reverse_dist').value)
+        )
+        self._uturn_pre_reverse_speed = max(
+            0.05, float(self.get_parameter('uturn_pre_reverse_speed').value)
+        )
         self._turn_90_duration_sec = float(self.get_parameter('turn_90_duration_sec').value)
         self._turn_180_duration_sec = float(self.get_parameter('turn_180_duration_sec').value)
         self._control_rate_hz = float(self.get_parameter('control_rate_hz').value)
@@ -266,10 +274,12 @@ class LineFollowerNode(Node):
                 'PRE_FORWARD' if self._turn_pre_forward_dist > 1e-3 else 'ROTATE'
             )
         else:
-            # Pivot in place on UTURN (e.g. leaving a dead-end rack)
+            # Back out clear of narrow rack rails before 180-deg pivot when configured
             self._turn_target_rad = math.pi
             self._turn_duration_sec = self._turn_180_duration_sec
-            self._turn_phase = 'ROTATE'
+            self._turn_phase = (
+                'PRE_REVERSE' if self._uturn_pre_reverse_dist > 1e-3 else 'ROTATE'
+            )
 
         self.get_logger().info(
             f'Starting turn maneuver: {direction} (phase={self._turn_phase})'
@@ -344,7 +354,9 @@ class LineFollowerNode(Node):
         # 2. Active turn maneuver (LEFT / RIGHT / UTURN)
         if self._mode in ('LEFT', 'RIGHT', 'UTURN'):
             if self._turn_phase == 'PRE_FORWARD':
-                if self._is_pre_forward_complete(now):
+                if self._is_pre_move_complete(
+                    now, self._turn_pre_forward_dist, self._turn_pre_forward_speed
+                ):
                     self._turn_phase = 'ROTATE'
                     self._turn_phase_start_time = now
                     self._turn_prev_yaw = self._current_yaw
@@ -355,12 +367,29 @@ class LineFollowerNode(Node):
                     self._cmd_pub.publish(cmd)
                     self._publish_state(f'TURNING_{self._mode}')
                     return
+            elif self._turn_phase == 'PRE_REVERSE':
+                if self._is_pre_move_complete(
+                    now, self._uturn_pre_reverse_dist, self._uturn_pre_reverse_speed
+                ):
+                    self._turn_phase = 'ROTATE'
+                    self._turn_phase_start_time = now
+                    self._turn_prev_yaw = self._current_yaw
+                    self._turn_accum_yaw = 0.0
+                else:
+                    cmd.linear.x = -float(self._uturn_pre_reverse_speed)
+                    cmd.angular.z = 0.0
+                    self._cmd_pub.publish(cmd)
+                    self._publish_state(f'TURNING_{self._mode}')
+                    return
 
             if self._is_turn_complete(now):
+                finished_mode = self._mode
                 self._mode = 'FOLLOW'
                 self._pid.reset()
-                # Reset cooldowns & line-lost grace window after finishing a turn
-                self._last_intersection_event_time = now
+                # Suppress immediate re-trigger on the junction we just turned on
+                # (for UTURN outside a junction, keep INTERSECTION ready right away)
+                if finished_mode in ('LEFT', 'RIGHT'):
+                    self._last_intersection_event_time = now
                 self._last_marker_event_time = now
                 self._last_line_seen_time = now
                 self._line_lost_reported = False
@@ -413,8 +442,10 @@ class LineFollowerNode(Node):
         self._cmd_pub.publish(cmd)
         self._publish_state('FOLLOWING')
 
-    def _is_pre_forward_complete(self, now: float) -> bool:
-        """Advance wheel axle onto intersection center before pivoting 90 deg."""
+    def _is_pre_move_complete(
+        self, now: float, target_dist: float, move_speed: float
+    ) -> bool:
+        """Check linear pre-turn travel (forward onto junction or reverse out of bay)."""
         if (
             self._turn_start_x is not None
             and self._turn_start_y is not None
@@ -425,13 +456,11 @@ class LineFollowerNode(Node):
                 self._current_x - self._turn_start_x,
                 self._current_y - self._turn_start_y,
             )
-            return dist >= self._turn_pre_forward_dist
+            return dist >= target_dist
 
         # Open-loop timed fallback ONLY when /odom is unavailable
         if self._turn_phase_start_time is not None:
-            fallback_sec = self._turn_pre_forward_dist / max(
-                self._turn_pre_forward_speed, 0.05
-            )
+            fallback_sec = target_dist / max(move_speed, 0.05)
             return (now - self._turn_phase_start_time) >= fallback_sec
 
         return False

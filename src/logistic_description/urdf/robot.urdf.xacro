@@ -1,72 +1,58 @@
 <?xml version="1.0"?>
-<robot name="logistic_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+<robot name="logisticbot" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <xacro:include filename="$(find logistic_description)/urdf/inertial.xacro"/>
 
-  <!-- Robot dimensions (REP-103: +X forward, +Y left, +Z up) -->
-  <xacro:property name="body_length" value="0.48"/>
-  <xacro:property name="body_width" value="0.40"/>
-  <xacro:property name="body_height" value="0.14"/>
-  <xacro:property name="body_mass" value="12.0"/>
-  <xacro:property name="chassis_z" value="0.11"/>
+  <!-- Orang 1 robot dimensions (1.0m x 1.0m logistic AGV, REP-103: +X fwd, +Y left, +Z up) -->
+  <xacro:property name="body_width" value="1.0"/>
+  <xacro:property name="body_length" value="1.0"/>
+  <xacro:property name="body_height" value="0.3"/>
+  <xacro:property name="body_mass" value="25.0"/>
 
-  <xacro:property name="wheel_radius" value="0.08"/>
-  <xacro:property name="wheel_thickness" value="0.04"/>
-  <xacro:property name="wheel_mass" value="1.0"/>
-  <xacro:property name="wheel_y_offset" value="0.225"/>
-  <xacro:property name="wheel_separation" value="0.45"/>
+  <xacro:property name="wheel_thickness" value="0.1"/>
+  <xacro:property name="wheel_radius" value="0.2"/>
+  <xacro:property name="wheel_mass" value="2.0"/>
+  <xacro:property name="wheel_y_offset" value="${body_length/2 + wheel_thickness/2 + 0.002}"/>
+  <xacro:property name="wheel_separation" value="${2.0 * wheel_y_offset}"/>
 
-  <xacro:property name="caster_radius" value="0.03"/>
-  <xacro:property name="caster_mass" value="0.2"/>
-  <xacro:property name="caster_x_offset" value="0.19"/>
+  <xacro:property name="caster_radius" value="0.05"/>
+  <xacro:property name="caster_mass" value="0.3"/>
+  <xacro:property name="caster_x_offset" value="0.42"/>
 
-  <xacro:property name="lift_length" value="0.44"/>
-  <xacro:property name="lift_width" value="0.36"/>
-  <xacro:property name="lift_height" value="0.03"/>
-  <xacro:property name="lift_mass" value="1.5"/>
+  <xacro:property name="camera_offset" value="0.55"/>
 
   <!-- Materials for RViz2 -->
-  <material name="dark_gray"><color rgba="0.22 0.24 0.28 1.0"/></material>
   <material name="orange"><color rgba="0.92 0.45 0.10 1.0"/></material>
   <material name="black"><color rgba="0.08 0.08 0.08 1.0"/></material>
+  <material name="dark_gray"><color rgba="0.22 0.24 0.28 1.0"/></material>
   <material name="silver"><color rgba="0.72 0.75 0.78 1.0"/></material>
   <material name="blue"><color rgba="0.15 0.45 0.85 1.0"/></material>
 
-  <!-- Base Link (origin at ground center between wheels) -->
+  <!-- Base Link (origin at axle center, z_world = wheel_radius = 0.20m) -->
   <link name="base_link">
     <visual>
-      <origin xyz="0 0 ${chassis_z}" rpy="0 0 0"/>
-      <geometry>
-        <box size="${body_length} ${body_width} ${body_height}"/>
-      </geometry>
+      <geometry><box size="${body_width} ${body_length} ${body_height}"/></geometry>
       <material name="orange"/>
     </visual>
     <collision>
-      <origin xyz="0 0 ${chassis_z}" rpy="0 0 0"/>
-      <geometry>
-        <box size="${body_length} ${body_width} ${body_height}"/>
-      </geometry>
+      <geometry><box size="${body_width} ${body_length} ${body_height}"/></geometry>
     </collision>
-    <xacro:box_inertia mass="${body_mass}" x="${body_length}" y="${body_width}" z="${body_height}">
-      <origin xyz="0 0 ${chassis_z}" rpy="0 0 0"/>
+    <xacro:box_inertia mass="${body_mass}" x="${body_width}" y="${body_length}" z="${body_height}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
     </xacro:box_inertia>
   </link>
 
-  <!-- Drive Wheels (+Y = Left, -Y = Right) -->
-  <xacro:macro name="drive_wheel" params="name y_reflect">
+  <!-- Drive Wheels (+Y = Left, -Y = Right per REP-103) -->
+  <xacro:macro name="wheel" params="name reflect">
     <link name="${name}">
       <visual>
+        <geometry><cylinder length="${wheel_thickness}" radius="${wheel_radius}"/></geometry>
         <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
-        <geometry>
-          <cylinder length="${wheel_thickness}" radius="${wheel_radius}"/>
-        </geometry>
         <material name="black"/>
       </visual>
       <collision>
+        <geometry><cylinder length="${wheel_thickness}" radius="${wheel_radius}"/></geometry>
         <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
-        <geometry>
-          <cylinder length="${wheel_thickness}" radius="${wheel_radius}"/>
-        </geometry>
       </collision>
       <xacro:cylinder_inertia mass="${wheel_mass}" radius="${wheel_radius}" length="${wheel_thickness}">
         <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
@@ -76,33 +62,29 @@
     <joint name="${name}_joint" type="continuous">
       <parent link="base_link"/>
       <child link="${name}"/>
-      <origin xyz="0 ${wheel_y_offset * y_reflect} ${wheel_radius}" rpy="0 0 0"/>
+      <origin xyz="0 ${wheel_y_offset * reflect} 0" rpy="0 0 0"/>
       <axis xyz="0 1 0"/>
-      <dynamics damping="0.1" friction="0.05"/>
+      <dynamics damping="0.3" friction="0.1"/>
     </joint>
 
     <gazebo reference="${name}">
-      <mu1>1.2</mu1>
-      <mu2>1.2</mu2>
+      <mu1>1.3</mu1>
+      <mu2>1.3</mu2>
     </gazebo>
   </xacro:macro>
 
-  <xacro:drive_wheel name="wheel_l" y_reflect="1"/>
-  <xacro:drive_wheel name="wheel_r" y_reflect="-1"/>
+  <xacro:wheel name="wheel_l" reflect="1"/>
+  <xacro:wheel name="wheel_r" reflect="-1"/>
 
-  <!-- Passive Front & Rear Casters -->
-  <xacro:macro name="caster_wheel" params="name x_reflect">
+  <!-- Passive Front & Rear Casters (prevents pitching on acceleration/braking) -->
+  <xacro:macro name="caster" params="name x_reflect">
     <link name="${name}">
       <visual>
-        <geometry>
-          <sphere radius="${caster_radius}"/>
-        </geometry>
+        <geometry><sphere radius="${caster_radius}"/></geometry>
         <material name="silver"/>
       </visual>
       <collision>
-        <geometry>
-          <sphere radius="${caster_radius}"/>
-        </geometry>
+        <geometry><sphere radius="${caster_radius}"/></geometry>
       </collision>
       <xacro:sphere_inertia mass="${caster_mass}" radius="${caster_radius}">
         <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -112,7 +94,8 @@
     <joint name="${name}_joint" type="fixed">
       <parent link="base_link"/>
       <child link="${name}"/>
-      <origin xyz="${caster_x_offset * x_reflect} 0 ${caster_radius}" rpy="0 0 0"/>
+      <!-- Bottom of caster at z = -0.20 (= -wheel_radius) -->
+      <origin xyz="${caster_x_offset * x_reflect} 0 ${-wheel_radius + caster_radius}" rpy="0 0 0"/>
     </joint>
 
     <gazebo reference="${name}">
@@ -121,69 +104,84 @@
     </gazebo>
   </xacro:macro>
 
-  <xacro:caster_wheel name="caster_front" x_reflect="1"/>
-  <xacro:caster_wheel name="caster_rear" x_reflect="-1"/>
+  <xacro:caster name="caster_front" x_reflect="1"/>
+  <xacro:caster name="caster_rear" x_reflect="-1"/>
 
-  <!-- Prismatic Lift Platform (0.0 m DOWN .. 0.15 m UP) -->
-  <link name="lift_link">
+  <!-- Prismatic Lift Mechanism (top at z_world=0.47m DOWN, z_world=0.77m at 0.30m UP) -->
+  <link name="lift_base">
     <visual>
+      <geometry><box size="0.90 0.90 0.04"/></geometry>
+      <material name="dark_gray"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.90 0.90 0.04"/></geometry>
+    </collision>
+    <xacro:box_inertia mass="1.0" x="0.90" y="0.90" z="0.04">
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <geometry>
-        <box size="${lift_length} ${lift_width} ${lift_height}"/>
-      </geometry>
+    </xacro:box_inertia>
+  </link>
+
+  <joint name="lift_base_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lift_base"/>
+    <origin xyz="0 0 ${body_height/2 + 0.02}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="lift">
+    <visual>
+      <geometry><box size="1.0 1.0 0.08"/></geometry>
       <material name="silver"/>
     </visual>
     <collision>
-      <origin xyz="0 0 0" rpy="0 0 0"/>
-      <geometry>
-        <box size="${lift_length} ${lift_width} ${lift_height}"/>
-      </geometry>
+      <geometry><box size="1.0 1.0 0.08"/></geometry>
     </collision>
-    <xacro:box_inertia mass="${lift_mass}" x="${lift_length}" y="${lift_width}" z="${lift_height}">
+    <xacro:box_inertia mass="2.0" x="1.0" y="1.0" z="0.08">
       <origin xyz="0 0 0" rpy="0 0 0"/>
     </xacro:box_inertia>
   </link>
 
   <joint name="lift_joint" type="prismatic">
-    <parent link="base_link"/>
-    <child link="lift_link"/>
-    <origin xyz="0 0 0.20" rpy="0 0 0"/>
+    <parent link="lift_base"/>
+    <child link="lift"/>
+    <origin xyz="0 0 0.06" rpy="0 0 0"/>
+    <limit effort="1000.0" lower="0.0" upper="0.50" velocity="0.5"/>
     <axis xyz="0 0 1"/>
-    <limit effort="500.0" lower="0.0" upper="0.18" velocity="0.5"/>
-    <dynamics damping="2.0" friction="0.2"/>
+    <dynamics damping="5.0" friction="0.3"/>
   </joint>
 
-  <!-- Front 2D LiDAR Sensor -->
-  <link name="lidar_link">
+  <gazebo reference="lift">
+    <!-- High friction keeps physical pallet stable while carrying -->
+    <mu1>1.8</mu1>
+    <mu2>1.8</mu2>
+  </gazebo>
+
+  <!-- Front 2D LiDAR Sensor (z_world = 0.25m, clear of chassis and carried pallets) -->
+  <link name="lidar">
     <visual>
-      <geometry>
-        <cylinder length="0.05" radius="0.035"/>
-      </geometry>
+      <geometry><cylinder length="0.08" radius="0.05"/></geometry>
       <material name="dark_gray"/>
     </visual>
     <collision>
-      <geometry>
-        <cylinder length="0.05" radius="0.035"/>
-      </geometry>
+      <geometry><cylinder length="0.08" radius="0.05"/></geometry>
     </collision>
-    <xacro:cylinder_inertia mass="0.2" radius="0.035" length="0.05">
+    <xacro:cylinder_inertia mass="0.2" radius="0.05" length="0.08">
       <origin xyz="0 0 0" rpy="0 0 0"/>
     </xacro:cylinder_inertia>
   </link>
 
   <joint name="lidar_joint" type="fixed">
     <parent link="base_link"/>
-    <child link="lidar_link"/>
-    <origin xyz="0.27 0 0.14" rpy="0 0 0"/>
+    <child link="lidar"/>
+    <origin xyz="${body_width/2 + 0.05} 0 0.05" rpy="0 0 0"/>
   </joint>
 
-  <gazebo reference="lidar_link">
-    <sensor name="front_lidar" type="gpu_lidar">
+  <gazebo reference="lidar">
+    <sensor name="lidar" type="gpu_lidar">
+      <topic>/scan</topic>
+      <gz_frame_id>lidar</gz_frame_id>
+      <update_rate>15</update_rate>
       <always_on>true</always_on>
       <visualize>true</visualize>
-      <update_rate>15</update_rate>
-      <topic>/scan</topic>
-      <gz_frame_id>lidar_link</gz_frame_id>
       <lidar>
         <scan>
           <horizontal>
@@ -195,49 +193,46 @@
         </scan>
         <range>
           <min>0.12</min>
-          <max>6.0</max>
+          <max>12.0</max>
           <resolution>0.01</resolution>
         </range>
       </lidar>
     </sensor>
   </gazebo>
 
-  <!-- Downward Line-Following Camera (mounted on front nose looking straight down) -->
-  <link name="downward_camera_link">
+  <!-- Downward Line-Following Camera (x=+0.55m, z_world=0.30m, pitched straight down) -->
+  <link name="camera">
     <visual>
-      <geometry>
-        <box size="0.03 0.05 0.03"/>
-      </geometry>
+      <geometry><cylinder length="0.03" radius="0.04"/></geometry>
       <material name="blue"/>
     </visual>
-    <xacro:box_inertia mass="0.05" x="0.03" y="0.05" z="0.03">
+    <xacro:cylinder_inertia mass="0.05" radius="0.04" length="0.03">
       <origin xyz="0 0 0" rpy="0 0 0"/>
-    </xacro:box_inertia>
+    </xacro:cylinder_inertia>
   </link>
 
-  <joint name="downward_camera_joint" type="fixed">
+  <joint name="camera_joint" type="fixed">
     <parent link="base_link"/>
-    <child link="downward_camera_link"/>
-    <!-- Pitch +pi/2 points Gazebo camera +X straight down (-Z) with +Y = left -->
-    <origin xyz="0.27 0 0.17" rpy="0 1.5707963 0"/>
+    <child link="camera"/>
+    <!-- Pitch +pi/2 aims Gazebo +X straight down (-Z) with +Y = robot left -->
+    <origin xyz="${camera_offset} 0 0.10" rpy="0 ${pi/2} 0"/>
   </joint>
 
-  <link name="downward_camera_optical_frame"/>
-  <joint name="downward_camera_optical_joint" type="fixed">
-    <parent link="downward_camera_link"/>
-    <child link="downward_camera_optical_frame"/>
-    <origin xyz="0 0 0" rpy="-1.5707963 0 -1.5707963"/>
+  <link name="camera_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera"/>
+    <child link="camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
   </joint>
 
-  <gazebo reference="downward_camera_link">
-    <sensor name="downward_camera" type="camera">
-      <always_on>true</always_on>
-      <visualize>false</visualize>
-      <update_rate>20</update_rate>
+  <gazebo reference="camera">
+    <sensor type="camera" name="camera">
       <topic>/downward_camera/image_raw</topic>
-      <gz_frame_id>downward_camera_optical_frame</gz_frame_id>
+      <gz_frame_id>camera_optical_frame</gz_frame_id>
+      <update_rate>20</update_rate>
+      <always_on>true</always_on>
       <camera>
-        <horizontal_fov>1.2</horizontal_fov>
+        <horizontal_fov>1.25</horizontal_fov>
         <image>
           <width>320</width>
           <height>240</height>
@@ -258,8 +253,8 @@
       <right_joint>wheel_r_joint</right_joint>
       <wheel_separation>${wheel_separation}</wheel_separation>
       <wheel_radius>${wheel_radius}</wheel_radius>
-      <max_linear_acceleration>1.5</max_linear_acceleration>
-      <max_angular_acceleration>3.0</max_angular_acceleration>
+      <max_linear_acceleration>0.8</max_linear_acceleration>
+      <max_angular_acceleration>1.5</max_angular_acceleration>
       <topic>/cmd_vel</topic>
       <odom_topic>/odom</odom_topic>
       <tf_topic>/tf</tf_topic>
@@ -271,13 +266,13 @@
     <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
       <joint_name>lift_joint</joint_name>
       <topic>/lift_joint/cmd_pos</topic>
-      <p_gain>2500.0</p_gain>
-      <i_gain>500.0</i_gain>
-      <d_gain>80.0</d_gain>
-      <i_max>50.0</i_max>
-      <i_min>-50.0</i_min>
-      <cmd_max>500.0</cmd_max>
-      <cmd_min>-500.0</cmd_min>
+      <p_gain>4000.0</p_gain>
+      <i_gain>800.0</i_gain>
+      <d_gain>150.0</d_gain>
+      <i_max>80.0</i_max>
+      <i_min>-80.0</i_min>
+      <cmd_max>1000.0</cmd_max>
+      <cmd_min>-1000.0</cmd_min>
       <initial_position>0.0</initial_position>
     </plugin>
 
