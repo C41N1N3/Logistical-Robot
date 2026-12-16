@@ -14,14 +14,16 @@ line_follower:
     ki: 0.0
     kd: 0.25
     max_integral: 1.0
-    base_linear_speed: 0.30
-    min_linear_speed: 0.10
-    max_angular_speed: 1.50
-    turn_angular_speed: 0.65
-    turn_pre_forward_dist: 0.29
-    turn_pre_forward_speed: 0.22
-    turn_90_duration_sec: 3.0
-    turn_180_duration_sec: 5.5
+    base_linear_speed: 0.45
+    min_linear_speed: 0.15
+    max_angular_speed: 1.20
+    turn_angular_speed: 0.55
+    turn_pre_forward_dist: 0.55
+    turn_pre_forward_speed: 0.25
+    uturn_pre_reverse_dist: 1.15
+    uturn_pre_reverse_speed: 0.25
+    turn_90_duration_sec: 3.5
+    turn_180_duration_sec: 6.5
     control_rate_hz: 20.0
     camera_timeout_sec: 1.0
     line_lost_timeout_sec: 0.6
@@ -52,11 +54,11 @@ lift_controller:
     lift_joint_name: 'lift_joint'
     lift_state_topic: '/lift/state'
     lift_position_topic: '/lift/position'
-    up_position: 0.15
+    up_position: 0.30
     down_position: 0.0
-    lift_speed: 0.10
-    position_tolerance: 0.005
+    lift_speed: 0.15
+    position_tolerance: 0.01
     control_rate_hz: 20.0
     wait_for_completion: true
-    move_timeout_sec: 5.0
+    move_timeout_sec: 8.0
     joint_state_timeout_sec: 1.0
