@@ -21,11 +21,11 @@ def test_template_yaml_route_home_to_rack():
     )
     graph = WarehouseGraph.from_yaml(yaml_path)
 
-    res = graph.compute_route('HOME', 'R1_C2')
+    res = graph.compute_route('HOME', 'A1')
     assert res.found
-    assert res.path_nodes == ['HOME', 'J1', 'J2', 'R1_C2']
-    assert res.turn_actions == ['FOLLOW', 'LEFT', 'FOLLOW']
-    assert abs(res.total_distance - 6.0) < 1e-6
+    assert res.path_nodes == ['HOME', 'A1_J', 'A1']
+    assert res.turn_actions == ['FOLLOW', 'RIGHT']
+    assert abs(res.total_distance - 5.0) < 1e-6
 
 
 def test_route_between_rack_and_dropoff():
@@ -34,10 +34,10 @@ def test_route_between_rack_and_dropoff():
     )
     graph = WarehouseGraph.from_yaml(yaml_path)
 
-    res = graph.compute_route('R1_C2', 'DROP_A')
+    res = graph.compute_route('A1', 'UNLOAD_1')
     assert res.found
-    assert res.path_nodes == ['R1_C2', 'J2', 'J1', 'J3', 'DROP_A']
-    assert res.turn_actions == ['FOLLOW', 'FOLLOW', 'LEFT', 'FOLLOW']
+    assert res.path_nodes == ['A1', 'A1_J', 'HOME', 'J_UNLOAD', 'U1_J', 'UNLOAD_1']
+    assert res.turn_actions == ['FOLLOW', 'LEFT', 'RIGHT', 'LEFT', 'RIGHT']
 
 
 def test_route_same_node_and_unknown_nodes():
