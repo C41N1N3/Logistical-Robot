@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <robot name="logisticbot" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
-    <xacro:property name="body_width" value="1"/>
-    <xacro:property name="body_length" value="1"/>
+    <xacro:property name="body_width" value="0.8"/>
+    <xacro:property name="body_length" value="0.8"/>
     <xacro:property name="body_height" value="0.3"/>
     <xacro:property name="body_mass" value="0.3"/>
     
@@ -10,7 +10,12 @@
     <xacro:property name="wheel_radius" value="0.2"/>
     <xacro:property name="wheel_mass" value="0.3"/>
 
-    <xacro:property name="camera_offset" value="0.3"/>
+    <xacro:property name="lift_width" value="0.8"/>
+    <xacro:property name="lift_length" value="0.8"/>
+    <xacro:property name="lift_height" value="0.1"/>
+    <xacro:property name="lift_mass" value="0.3"/>
+
+    <xacro:property name="camera_offset" value="0.25"/>
     
     <xacro:macro name="box_inertial" params="mass x y z">
         <inertial>
@@ -66,14 +71,15 @@
     </joint>
 
     <link name="lift_base">
-        <visual>
-            <geometry><box size="1 1 0.1"/></geometry>
-        </visual>
     </link>
     <link name="lift">
         <visual>
-            <geometry><box size="1 1 0.1"/></geometry>
+            <geometry><box size="${lift_width} ${lift_length} ${lift_height}"/></geometry>
         </visual>
+        <collision>
+            <geometry><box size="${lift_width} ${lift_length} ${lift_height}"/></geometry>
+        </collision>
+        <xacro:box_inertial mass="${lift_mass}" x="${lift_width}" y="${lift_length}" z="${lift_height}"/>
     </link>
     <joint name="lift_base_joint" type="fixed">
         <parent link="base_link"/>
@@ -86,6 +92,7 @@
         <child link="lift"/>
         <limit effort="1000.0" lower="0" upper="0.5" velocity="0.5"/>
         <axis xyz="0 0 1"/>
+        <origin xyz="0 0 ${lift_height/2 + 0.1}"/>
     </joint>
 
     <xacro:macro name="wheel" params="name reflect">
@@ -137,8 +144,8 @@
                     <horizontal>
                     <samples>360</samples>
                     <resolution>1</resolution>
-                    <min_angle>-3.14159</min_angle>
-                    <max_angle>3.14159</max_angle>
+                    <min_angle>${-pi/2}</min_angle>
+                    <max_angle>${pi/2}</max_angle>
                     </horizontal>
                 </scan>
                 <range>
@@ -149,15 +156,14 @@
             </lidar>
         </sensor>
     </gazebo>
-
     <gazebo reference="camera">
         <sensor type="camera" name="camera">
             <update_rate>30</update_rate>
             <always_on>true</always_on>
             <camera>
-                <image>
-                    
-                    <format>R8G8B8</format>
+            <image>
+
+                <format>R8G8B8</format>
                 </image>
             </camera>
         </sensor>
