@@ -18,5 +18,5 @@ safety_monitor:
     # Watchdog & Frame
     cmd_timeout_sec: 0.5    # stop jika /cmd_vel_nav terputus > 0.5 detik
     scan_timeout_sec: 1.0   # fail-safe stop jika data LiDAR terputus > 1.0 detik
-    base_frame: "base_link"
+    base_frame: "lidar"
     control_rate_hz: 20.0

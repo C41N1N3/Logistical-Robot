@@ -7,7 +7,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 
 
 def generate_launch_description():
@@ -58,6 +58,10 @@ def generate_launch_description():
         condition=UnlessCondition(LaunchConfiguration('use_mock')),
     )
 
+    use_sim_time = PythonExpression([
+        "'false' if '", LaunchConfiguration('use_mock'), "' == 'true' else 'true'"
+    ])
+
     control_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(control_share, 'launch', 'control_standalone.launch.py')
@@ -65,6 +69,7 @@ def generate_launch_description():
         launch_arguments={
             'use_mock': LaunchConfiguration('use_mock'),
             'initial_mode': LaunchConfiguration('initial_mode'),
+            'use_sim_time': use_sim_time,
         }.items(),
     )
 
@@ -72,14 +77,20 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(
             os.path.join(safety_share, 'launch', 'safety_standalone.launch.py')
         ),
-        launch_arguments={'use_mock': LaunchConfiguration('use_mock')}.items(),
+        launch_arguments={
+            'use_mock': LaunchConfiguration('use_mock'),
+            'use_sim_time': use_sim_time,
+        }.items(),
     )
 
     navigation_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(nav_share, 'launch', 'navigation_standalone.launch.py')
         ),
-        launch_arguments={'graph_file': LaunchConfiguration('graph_file')}.items(),
+        launch_arguments={
+            'graph_file': LaunchConfiguration('graph_file'),
+            'use_sim_time': use_sim_time,
+        }.items(),
     )
 
     return LaunchDescription([
