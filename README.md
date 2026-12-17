@@ -9,10 +9,10 @@ Workspace **ROS 2 Jazzy + Gazebo Harmonic** (Ubuntu 24.04 / WSL2) untuk final pr
 | Package | Build Type | Peran | Tanggung Jawab Utama |
 |---|---|---|---|
 | `src/logistic_interfaces` | `ament_cmake` | Bersama | Kontrak interface ROS 2 (`action/ExecuteMission.action`, `srv/GetRoute.srv`) |
-| `src/logistic_description` | `ament_cmake` | Orang 1 | Model URDF/Xacro (`logisticbot`), Gazebo Harmonic world (`warehouse.sdf`), `ros_gz_bridge`, dan konfigurasi RViz2 |
-| `src/logistic_control` | `ament_python` | Orang 2 | Node OpenCV + PID line follower & deteksi persimpangan/marker kolom (`/cmd_vel_nav`), serta Service Server `/set_lift` |
-| `src/logistic_safety` | `ament_python` | Orang 3 | Node `safety_monitor` (`qos_profile_sensor_data`) untuk zona Warning & Protection dinamis berbasis `/odom` dan Marker RViz2 |
-| `src/logistic_navigation` | `ament_python` | Orang 4 | Peta topologi gudang (`warehouse_graph.yaml`), router Dijkstra (`/get_route`), Action Server `/execute_mission`, dan master launch file |
+| `src/logistic_description` | `ament_cmake` | Athar Bakhtiar Aziz (5025241136) | Model URDF/Xacro (`logisticbot`), Gazebo Harmonic world (`warehouse.sdf`), `ros_gz_bridge`, dan konfigurasi RViz2 |
+| `src/logistic_control` | `ament_python` | Farrel Hasudungan Immanuel Limbong (5025241016) | Node OpenCV + PID line follower & deteksi persimpangan/marker kolom (`/cmd_vel_nav`), serta Service Server `/set_lift` |
+| `src/logistic_safety` | `ament_python` | Muhammad Akhdan Alwaafy (5025241223) | Node `safety_monitor` (`qos_profile_sensor_data`) untuk zona Warning & Protection dinamis berbasis `/odom` dan Marker RViz2 |
+| `src/logistic_navigation` | `ament_python` | Farras Abdurrazaq Ar-Rasyid (5025241091) | Peta topologi gudang (`warehouse_graph.yaml`), router Dijkstra (`/get_route`), Action Server `/execute_mission`, dan master launch file |
 
 ---
 
@@ -184,7 +184,7 @@ Visualisasi debug langsung dari kamera bawah di Gazebo pada tiga fase utama: pel
 ## Alur Kerja Git
 
 Setiap anggota tim mengembangkan modul di branch masing-masing sebelum digabungkan ke `main`:
-- `feat/description` (Orang 1)
-- `feat/control` (Orang 2)
-- `feat223` / `feat/safety` (Orang 3)
-- `feat/navigation` (Orang 4)
+- `feat/description` (Athar Bakhtiar Aziz)
+- `feat/control` (Farrel Hasudungan Immanuel Limbong)
+- `feat223` / `feat/safety` (Muhammad Akhdan Alwaafy )
+- `feat/navigation` (Farras Abdurrazaq Ar-Rasyid)
