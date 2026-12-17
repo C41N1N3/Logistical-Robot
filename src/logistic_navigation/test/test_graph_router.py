@@ -15,7 +15,7 @@ def test_classify_turn_directions():
     assert classify_turn(-math.pi / 2.0, 0.0) == 'LEFT'
 
 
-def test_template_yaml_route_home_to_rack():
+def test_warehouse_yaml_route_home_to_rack():
     yaml_path = os.path.join(
         os.path.dirname(__file__), '..', 'config', 'warehouse_graph.yaml'
     )
@@ -38,6 +38,7 @@ def test_route_between_rack_and_dropoff():
     assert res.found
     assert res.path_nodes == ['A1', 'A1_J', 'HOME', 'J_UNLOAD', 'U1_J', 'UNLOAD_1']
     assert res.turn_actions == ['FOLLOW', 'LEFT', 'RIGHT', 'LEFT', 'RIGHT']
+    assert abs(res.total_distance - 17.0) < 1e-6
 
 
 def test_route_same_node_and_unknown_nodes():

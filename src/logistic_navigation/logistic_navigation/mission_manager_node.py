@@ -165,7 +165,11 @@ class MissionManagerNode(Node):
             time.sleep(0.02)
 
         if not future.done():
-            return False, GetRoute.Response(), f'Timed out requesting route {start_node} -> {target_node}'
+            return (
+                False,
+                GetRoute.Response(),
+                f'Timed out requesting route {start_node} -> {target_node}',
+            )
 
         resp = future.result()
         if resp is None or not resp.found:
